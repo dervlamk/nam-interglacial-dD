@@ -12,7 +12,7 @@ two interglacials, with **two halves that run on different machines**:
 | What | iCESM1.2 simulations of LIG (~127 ka), LGM (~21 ka) vs. PI control | Leaf-wax δD from two Gulf of California cores (NH22P, DSDP-480/479) |
 | Where | **NCAR HPC only** (Casper/Derecho, `/glade`) | **Laptop only** (proxy + obs data on OneDrive) |
 | Language | NCL + NCO + Python notebooks | MATLAB + Python notebooks |
-| Notebooks (all under `notebooks/`) | `LGM_analyses`, `LIG127k_analyses_PALEOCALADJUSTED` | `swna_modern_climatology` (fig1), `dsdp-480-479_age-model` (fig2), `dDwax_timeslice-means_timeseries` (fig3) |
+| Notebooks (all under `notebooks/`) | `LGM_analyses`, `LIG127k_analyses_PALEOCALADJUSTED`, `dD_biases_iCESM_pi` | `swna_modern_climatology` (fig1), `dsdp-480-479_age-model` (fig2), `dDwax_timeslice-means_timeseries` (fig3) |
 
 It is not a software package — there is no build, lint, or test suite. The deliverables are the
 top-level Jupyter notebooks and the figures they produce.
@@ -180,6 +180,24 @@ numerical difference impossible to attribute.
     paper over the gap by plotting unadjusted winds beside adjusted precipitation.
   - `deprecated/LIG127k_analyses_NOT_paleocaladjust.ipynb` is the unadjusted version, reference
     only. Prefer the adjusted notebook for anything LIG-related.
+- `notebooks/dD_biases_iCESM_pi.ipynb` — model-side, Casper only. Three-panel map (DJFM, JJAS,
+  annual) of the iCESM1.2 PI minus OIPC δD<sub>p</sub> bias. Not one of the parallel pair above:
+  it needs only the PI case, so it loads the ten variables δD<sub>p</sub> requires (eight HDO/H2O
+  tracers plus `PRECC`/`PRECL` for the weights) from `data/raw/` and reuses `derive_dat` /
+  `seasonal_means`, so its model field is the PI field the LGM and LIG notebooks difference against.
+  - **OIPC is averaged onto the model grid, not the model interpolated up.** OIPC is 1/12°
+    and land-only; iCESM is 1.9 × 2.5°. A model cell is kept only where at least `MIN_OIPC_FRAC`
+    (0.5) of the OIPC cells inside it are land, since the model value over a coastal cell includes
+    ocean that OIPC does not describe. Those cells plot white; the rest of the ocean is gray.
+  - **It is the one model notebook that needs OIPC on glade**, which `paths.env.example` otherwise
+    keeps off it. It looks for `$WORK_DATA_DIR/obs_data/OIPC_monthly_data.nc` (override with
+    `OIPC_FILE_LOCAL` or `$OIPC_FILE`) and raises with instructions if absent; staging the
+    ~400 MB file is a manual step. Same flux-weighting invariant as the proxy side: plain month means.
+  - **The OIPC registration shift (`OIPC_DLON`, `OIPC_DLAT`) is duplicated** from
+    `swna_modern_climatology.ipynb` rather than shared. If one changes, change both.
+  - Verified 2026-12-18 only for the OIPC regridding (block averages matched a brute-force average)
+    and the figure layout, against a synthetic model field on the laptop. The model-loading cell
+    has not been run on Casper.
 - `scripts/py_functions/` — shared Python helpers imported by the notebooks via `sys.path` (see
   "Import pattern" below):
   - `icesm_funcs.py` — `DAT_META` (canonical units/long_name for every derived field),
@@ -440,7 +458,7 @@ this repo on Casper, and an absolute path silently reads the wrong one.
 
 ## Environment
 
-All six notebooks run under a Jupyter kernel named **`nam_dD_lig`** (see notebook metadata
+All seven notebooks run under a Jupyter kernel named **`nam_dD_lig`** (see notebook metadata
 `kernelspec.name`), defined by `environment.yml` (`conda env create -f environment.yml`). It is
 **project-specific on purpose** — it replaced the shared `gcm_analysis` env, which other projects
 also use and so could not be pinned or extended safely. One environment serves both halves: it
