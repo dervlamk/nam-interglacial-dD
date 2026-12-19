@@ -27,7 +27,7 @@ notebooks/outputs
 #
 # This is a directory rule, not just an extension rule, because size does not
 # track format here: DSDP480_mcmc_new.csv is 6.8 MB and would pass any
-# extension-based filter, while imerg.gn.timeseries.2001-2018.nc is 3.1 GB.
+# extension-based filter, while the IMERG timeseries (imerg_V07_19980101-20241231_monthly_gn.nc) is 9.9 GB.
 data/**
 !data/**/
 !data/**/.gitkeep

@@ -267,13 +267,18 @@ numerical difference impossible to attribute.
   - `make_imerg_climo.sh` builds the two derived IMERG products the model notebooks read — the
     global 12-month climatology and the SW-NA window of the monthly timeseries (which keeps its
     time axis, so the annual-cycle figure can get an interannual standard deviation from it).
-    **This must not move back into a notebook.** The source is 216 records on a 0.1° global grid,
-    5.6 GB in memory as float32; deriving the climatology in-kernel materialises that several
+    **This must not move back into a notebook.** The source is 324 records (IMERG V07B,
+    1998–2024; the project baseline since 2026-12-18, previously 2001–2018 / V06B) on a 0.1° global grid,
+    8.4 GB in memory as float32; deriving the climatology in-kernel materialises that several
     times over and kills the Jupyter kernel. `ncra` streams the record dimension instead — one
     pass per calendar month, ~95 s, a few hundred MB. The script also does the 0:360 wrap with
     `ncks --msa`, which moves data and labels together; the in-notebook version that relabelled
     `lon` and rolled by `nlon` left every label 180° out for months without erroring. Both
-    notebooks validate the axis on load and raise rather than trust it.
+    notebooks validate the axis on load and raise rather than trust it. The notebooks now read
+    `imerg.gn.1998-2024.{climo,swna.tseries}.nc` and raise until the script is re-run on Casper against
+    the staged V07B file. `swna_modern_climatology.ipynb` reads the V07B file directly (subsetting
+    before `* 24`, which is eager) with `IMERG_YEARS = (1998, 2024)`; its ERA5 winds are
+    `ERA_YEARS = (1998, 2021)` because the ERA5 files end Mar 2022, and the loader asserts full coverage.
   - `subset_tseries.sh` is the exception to that isotope-post-processing description: it
     hyperslabs 25 raw variables (years 801-900) out of `$LGM_CASE_DIR`/`$PI_CASE_DIR` and writes
     into `data/raw/`, this repo's own tree, not `$WORK_DATA_DIR`. It also extracts one record of

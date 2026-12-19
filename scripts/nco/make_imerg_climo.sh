@@ -1,13 +1,20 @@
 #!/bin/bash
 #
-# Build the two derived IMERG products the model-side notebooks read, from the 2001-2018 monthly
-# timeseries. Run this once per machine; the notebooks then just open the results.
+# Build the two derived IMERG products the model-side notebooks read, from the 1998-2024 monthly
+# timeseries (IMERG V07B, 324 records). Run this once per machine; the notebooks then just open
+# the results.
 #
-#   imerg.gn.2001-2018.climo.nc          12-month climatology, global, 0:360, mm/day
-#   imerg.gn.2001-2018.swna.tseries.nc   the SW-NA window of the monthly timeseries, 0:360, mm/day
+#   imerg.gn.1998-2024.climo.nc          12-month climatology, global, 0:360, mm/day
+#   imerg.gn.1998-2024.swna.tseries.nc   the SW-NA window of the monthly timeseries, 0:360, mm/day
 #
-# WHY THIS IS NOT DONE IN THE NOTEBOOK. The source is 216 monthly records on a 0.1 deg global
-# grid -- 5.6 GB once it is in memory as float32. The notebook used to build the climatology with
+# BASELINE: 1998-2024 (changed from 2001-2018 / V06B on 2026-12-18). The source file also carries
+# four other variables (gaugeRelativeWeighting, precipitationQualityIndex,
+# probabilityLiquidPrecipitation, randomError) and *_bnds variables; only `precipitation` is
+# wanted, so every NCO call below selects it explicitly. Left in, they would make every pass read
+# and write ~5x the data, and a stale lon_bnds would be left claiming -180:180 after the relabel.
+#
+# WHY THIS IS NOT DONE IN THE NOTEBOOK. The source is 324 monthly records on a 0.1 deg global
+# grid -- 8.4 GB once it is in memory as float32. The notebook used to build the climatology with
 # `.transpose(...).groupby("time.month").mean("time")` followed by a coordinate sort and a write,
 # which materialises the whole field several times over and kills the Jupyter kernel. NCO streams
 # the record dimension instead: `ncra` averages one calendar month at a time and never holds more
@@ -37,14 +44,25 @@ source "$CONFIG"
 module load nco
 
 OBSDIR="$WORK_DATA_DIR/obs_data"
-IFILE="$OBSDIR/imerg.gn.timeseries.2001-2018.nc"
-CLIMO="$OBSDIR/imerg.gn.2001-2018.climo.nc"
-SWNA="$OBSDIR/imerg.gn.2001-2018.swna.tseries.nc"
+PERIOD="1998-2024"
+IFILE="$OBSDIR/imerg_V07_19980101-20241231_monthly_gn.nc"
+CLIMO="$OBSDIR/imerg.gn.$PERIOD.climo.nc"
+SWNA="$OBSDIR/imerg.gn.$PERIOD.swna.tseries.nc"
 
 if [ ! -f "$IFILE" ]; then
     echo "Missing source file: $IFILE" >&2
     exit 1
 fi
+
+# Whole calendar years only: the per-month passes below average records m, m+12, m+24, ..., which
+# is only a climatology of equal-length samples if the record starts in January and ends in
+# December. Check the record count rather than assume it.
+NT=$(ncks -m -v time "$IFILE" | sed -n 's|.*time = UNLIMITED ; // (\([0-9]*\) currently).*|\1|p')
+if [ -z "$NT" ] || [ $((NT % 12)) -ne 0 ]; then
+    echo "Expected a whole number of years of monthly records in $IFILE, got time size '$NT'" >&2
+    exit 1
+fi
+echo "Source has $NT monthly records ($((NT / 12)) years)."
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -62,7 +80,7 @@ echo "Source: $IFILE"
 # holds more than one record at a time.
 for m in $(seq 1 12); do
     printf 'Averaging month %02d...\n' "$m"
-    ncra -O -F -d time,"$m",,12 "$IFILE" "$TMP/$(printf 'mon%02d.nc' "$m")"
+    ncra -O -F -v precipitation -d time,"$m",,12 "$IFILE" "$TMP/$(printf 'mon%02d.nc' "$m")"
 done
 ncrcat -O "$TMP"/mon??.nc "$TMP/climo.nc"
 
@@ -89,8 +107,13 @@ ncatted -O \
     -a long_name,month,o,c,'calendar month (1=January)' \
     -a units,precipitation,o,c,'mm/day' \
     -a Units,precipitation,o,c,'mm/day' \
-    -a source_file,global,o,c,"$(basename "$IFILE") (2001-2018 monthly climatology, scripts/nco/make_imerg_climo.sh)" \
+    -a source_file,global,o,c,"$(basename "$IFILE") (${PERIOD} monthly climatology, scripts/nco/make_imerg_climo.sh)" \
     "$TMP/climo.nc"
+# drop the *_bnds variables (and the `bounds` attributes pointing at them). NCO carries them along
+# automatically, but after the relabel above lon_bnds would still say -180:180 while lon says 0:360,
+# and time_bnds would describe the source's 324 months, not 12 calendar months. Nothing reads them.
+ncks -O -C -x -v lat_bnds,lon_bnds,time_bnds "$TMP/climo.nc" "$TMP/climo.nc"
+ncatted -O -a bounds,lat,d,, -a bounds,lon,d,, -a bounds,month,d,, "$TMP/climo.nc"
 mv "$TMP/climo.nc" "$CLIMO"
 echo "Wrote $CLIMO"
 
@@ -98,7 +121,7 @@ echo "Wrote $CLIMO"
 # Keeps the real time axis: the annual-cycle figure groups it by calendar month to get both the
 # mean and the interannual standard deviation.
 echo "Subsetting the SW-NA window..."
-ncks -O -d lat,"$LAT_MIN","$LAT_MAX" -d lon,"$LON_MIN","$LON_MAX" "$IFILE" "$TMP/swna.nc"
+ncks -O -v precipitation -d lat,"$LAT_MIN","$LAT_MAX" -d lon,"$LON_MIN","$LON_MAX" "$IFILE" "$TMP/swna.nc"
 ncap2 -O -s 'precipitation=precipitation*24.0f' "$TMP/swna.nc" "$TMP/swna.nc"
 # the window is entirely west of the prime meridian, so the wrap is a relabel with no reordering
 ncap2 -O -s 'where(lon<0) lon=lon+360.0;' "$TMP/swna.nc" "$TMP/swna.nc"
@@ -108,6 +131,9 @@ ncatted -O \
     -a Units,precipitation,o,c,'mm/day' \
     -a source_file,global,o,c,"$(basename "$IFILE") (${LAT_MIN}-${LAT_MAX}N, ${LON_MIN}-${LON_MAX}E, scripts/nco/make_imerg_climo.sh)" \
     "$TMP/swna.nc"
+# same reason as for the climatology above: lon_bnds would still be in -180:180
+ncks -O -C -x -v lat_bnds,lon_bnds,time_bnds "$TMP/swna.nc" "$TMP/swna.nc"
+ncatted -O -a bounds,lat,d,, -a bounds,lon,d,, -a bounds,time,d,, "$TMP/swna.nc"
 mv "$TMP/swna.nc" "$SWNA"
 echo "Wrote $SWNA"
 

@@ -334,8 +334,9 @@ proxy-side notebooks need **except IMERG**:
 
 | Dataset | Path | Read by | |
 |---|---|---|---|
-| IMERG precipitation | `satellite/imerg/imerg.gn.timeseries.2001-2018.nc` | `fig1` | ⚠️ deliberately still outside the repo while the version to use is decided. **`fig1` reaches it by absolute path, not via `$OBS_DATA_DIR`**, so `obspath` is defined but unused in `fig1` — wiring it up would close the last hardcoded path in the proxy-side notebooks. A second candidate, `imerg_V07_19980101-20241231_monthly_gn.nc`, sits beside it in a disabled block in the same cell. `fig3` no longer defines `obspath` at all: it reads nothing from outside the repo. |
-| IMERG precipitation (model side) | `$WORK_DATA_DIR/obs_data/imerg.gn.timeseries.2001-2018.nc` → derived `imerg.gn.2001-2018.climo.nc` | `LGM_analyses.ipynb` (loads only), `LIG127k_analyses_PALEOCALADJUSTED.ipynb` (plots) | ✅ **2001–2018 is the project-wide baseline** (decided 2026-08-05). The derived climatology was rebuilt 2026-08-10 — see the longitude note below. |
+| IMERG precipitation | `satellite/imerg/imerg_V07_19980101-20241231_monthly_gn.nc` (9.9 GB, 324 months, IMERG **V07B**) | `fig1` (`swna_modern_climatology.ipynb`) | ✅ **Project baseline is now 1998–2024 / V07B (changed 2026-12-18)**; the 2001–2018 / V06B file `imerg.gn.timeseries.2001-2018.nc` beside it is no longer read by anything. Deliberately still outside the repo. The version change moves the numbers, not just the span: over 2001–2018 alone V07B is ≈4 % drier than V06B across the SW-NA window (domain mean 2.67 → 2.56 mm/day; western-Mexico JJAS box 4.08 → 3.96), and moving to the full record shifts that box a further ≈3 %. Figures made before 2026-12-18 are not directly comparable. The file also carries four unused variables (`gaugeRelativeWeighting`, `precipitationQualityIndex`, `probabilityLiquidPrecipitation`, `randomError`); `precipitation` is the only one read. The 1998–2000 months predate the 2000 start of the previous file and were not quality-checked. `fig3` no longer defines `obspath` at all: it reads nothing from outside the repo. |
+| ERA5 850 mb winds | `reanalysis/era/era5_{u,v}850.nc` | `fig1` | ⚠️ **cannot cover the IMERG baseline.** The files run Jan 1950 – Mar 2022, so `ERA_YEARS` is `(1998, 2021)`: 24 years against IMERG's 27. The loader now asserts that the requested years are all present, instead of silently averaging a truncated range. Closing the gap needs a newer ERA5 download. |
+| IMERG precipitation (model side) | `$WORK_DATA_DIR/obs_data/imerg_V07_19980101-20241231_monthly_gn.nc` → derived `imerg.gn.1998-2024.climo.nc` | `LGM_analyses.ipynb` (loads only), `LIG127k_analyses_PALEOCALADJUSTED.ipynb` (plots) | ⚠️ **1998–2024 / V07B is the project-wide baseline (changed 2026-12-18; was 2001–2018 / V06B, decided 2026-08-05).** The notebooks now read the `1998-2024` filenames and will raise until the new source file is staged on glade (9.9 GB) and `scripts/nco/make_imerg_climo.sh` is re-run there. `make_imerg_climo.sh` was updated and tested on the laptop only, not yet on Casper. |
 
 > **The derived IMERG climatology had a 180° longitude error until 2026-08-10.** The cached
 > `imerg.gn.2001-2018.climo.nc` held *correct data on a mislabelled axis*: an older code path
@@ -367,8 +368,8 @@ proxy-side notebooks need **except IMERG**:
 >
 > | | |
 > |---|---|
-> | `imerg.gn.2001-2018.climo.nc` | 12-month climatology, global, 0:360, mm/day, dims `(month, lat, lon)` |
-> | `imerg.gn.2001-2018.swna.tseries.nc` | the 10–42°N, 125–85°W window of the monthly timeseries, real time axis kept |
+> | `imerg.gn.1998-2024.climo.nc` | 12-month climatology, global, 0:360, mm/day, dims `(month, lat, lon)` |
+> | `imerg.gn.1998-2024.swna.tseries.nc` | the 10–42°N, 125–85°W window of the monthly timeseries, real time axis kept |
 >
 > The SW-NA subset exists because a climatology cannot give an *interannual* spread, and the
 > annual-cycle figure's error bars need one — re-opening the global timeseries in the kernel to
