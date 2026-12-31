@@ -165,12 +165,16 @@ iters  = 1000;
 % either way.
 d480_in = d480.dDraw;   d479_in = d479.dDraw;
 
+% One epsilon draw per ensemble member, shared by both cores: DSDP-480 and DSDP-479 form
+% one composite record, so the epsilon offset must cancel in differences between time windows.
+epDraws = normrnd(ep,epErr,1,iters);
+
 % DSDP-480
 avgStDev  = median(d480.stdev,"omitnan");          %median analytical error
-d480.dDp  = (1000+normrnd(repmat(d480_in,1,iters),avgStDev))./(repmat(normrnd(ep,epErr,1,iters),length(d480_in),1)/1000+1)-1000;
+d480.dDp  = (1000+normrnd(repmat(d480_in,1,iters),avgStDev))./(repmat(epDraws,length(d480_in),1)/1000+1)-1000;
 % DSDP-479
 avgStDev  = median(d479.stdev,"omitnan");          %median analytical error
-d479.dDp  = (1000+normrnd(repmat(d479_in,1,iters),avgStDev))./(repmat(normrnd(ep,epErr,1,iters),length(d479_in),1)/1000+1)-1000;
+d479.dDp  = (1000+normrnd(repmat(d479_in,1,iters),avgStDev))./(repmat(epDraws,length(d479_in),1)/1000+1)-1000;
 
 %% Save DSDP-480 & DSDP-479 Data
 
@@ -183,9 +187,6 @@ save(fullfile(out_dir, 'd480_FAMEs_current.mat'), 'd480');
 save(fullfile(out_dir, 'd479_FAMEs_current.mat'), 'd479');
 
 %% Create combined Guaymas Basin record
-
-% load d480_FAMEs_18-May-2022.mat
-% load d479_FAMEs_18-May-2022.mat
 
 % concatanate age arrays into combined Guaymas age vector
 Guay.age            = cat(1, d480.age, d479.age);
