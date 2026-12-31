@@ -104,7 +104,7 @@ TAXA = {
 
 BACON = {
     "480": ("Bacon_runs/DSDP480/DSDP480_mcmc_new.csv", "sample_depths_480.xlsx"),
-    "479": ("Bacon_runs/DSDP479/DSDP479_mcmc.csv", "sample_depths_479.xlsx"),
+    "479": ("Bacon_runs/DSDP479/DSDP479_mcmc_new.csv", "sample_depths_479.xlsx"),
 }
 
 
