@@ -15,6 +15,7 @@ __pycache__/
 
 # Local outputs / scratch (not meant to live in the repo)
 figures/
+/figs/
 outputs/
 notebooks/outputs
 
